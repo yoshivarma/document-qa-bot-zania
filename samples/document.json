@@ -1,0 +1,13 @@
+{
+  "company": "Acme Corp",
+  "policies": {
+    "vacation": "Full-time employees receive 20 days of paid vacation per year. Vacation days accrue monthly.",
+    "sick_leave": "Employees receive 10 paid sick days per year. Unused sick days do not roll over.",
+    "remote_work": "Employees may work remotely up to 3 days per week with manager approval.",
+    "probation": "New employees have a 90-day probation period."
+  },
+  "benefits": {
+    "health_insurance": "Acme provides medical, dental, and vision insurance to full-time employees.",
+    "retirement": "Acme matches 401(k) contributions up to 4% of salary."
+  }
+}

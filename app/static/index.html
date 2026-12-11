@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Document QA Bot</title>
+  <style>
+    :root { --bg:#f7f7f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#111827; --ok:#065f46; --err:#991b1b; --errbg:#fef2f2; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+    .wrap { max-width: 980px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin:0 0 6px; font-size: 28px; }
+    p.lead { margin:0 0 20px; color:var(--muted); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+    label { display:block; font-size:14px; font-weight:600; margin-bottom:6px; }
+    input[type=file] { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+    .actions { margin-top:16px; display:flex; gap:12px; align-items:center; }
+    button { background:var(--accent); color:#fff; border:0; padding:10px 16px; border-radius:8px; font-size:14px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .status { font-size:14px; color:var(--muted); }
+    .error { display:none; background:var(--errbg); color:var(--err); border:1px solid #fecaca; padding:12px 14px; border-radius:8px; margin-bottom:16px; white-space:pre-wrap; }
+    .result { border-top:1px solid var(--line); padding:16px 0; }
+    .result:first-child { border-top:0; padding-top:0; }
+    .q { font-weight:700; margin-bottom:8px; }
+    .a { margin-bottom:10px; line-height:1.5; }
+    .meta { font-size:12px; color:var(--muted); margin-bottom:6px; }
+    .cite { background:#f9fafb; border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:8px; font-size:13px; }
+    .cite-head { font-weight:600; margin-bottom:4px; color:#374151; }
+    .empty { color:var(--muted); }
+    code { background:#f3f4f6; padding:1px 5px; border-radius:4px; }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Document QA Bot</h1>
+    <p class="lead">Upload a questions JSON file and a PDF/JSON document. Answers are grounded in retrieved document context.</p>
+
+    <div class="card">
+      <form id="qa-form">
+        <div class="grid">
+          <div>
+            <label for="questions_file">Questions file (.json)</label>
+            <input id="questions_file" name="questions_file" type="file" accept=".json,application/json" required />
+            <div class="hint">Format: <code>["Question 1", "Question 2"]</code></div>
+          </div>
+          <div>
+            <label for="document_file">Document file (.pdf or .json)</label>
+            <input id="document_file" name="document_file" type="file" accept=".pdf,.json,application/pdf,application/json" required />
+            <div class="hint">The document to answer questions from.</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="submit-btn" type="submit">Answer questions</button>
+          <span id="status" class="status"></span>
+        </div>
+      </form>
+    </div>
+
+    <div id="error" class="error"></div>
+
+    <div class="card">
+      <div class="meta" id="doc-meta">Results will appear here.</div>
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('qa-form');
+    const btn = document.getElementById('submit-btn');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
+    const resultsEl = document.getElementById('results');
+    const docMeta = document.getElementById('doc-meta');
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function renderCitations(citations) {
+      if (!citations || citations.length === 0) return '<div class="meta">No citations (answer not found in document).</div>';
+      return citations.map((c, i) => {
+        const where = c.page ? `${escapeHtml(c.source || 'document')} · page ${c.page}` : escapeHtml(c.source || 'document');
+        return `
+          <div class="cite">
+            <div class="cite-head">[${i + 1}] ${where}</div>
+            <div>${escapeHtml(c.excerpt || '')}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderResults(data) {
+      const u = data.usage || {};
+      const tokens = (u.prompt_tokens || 0) + (u.completion_tokens || 0);
+      docMeta.textContent = `Document: ${data.document || 'unknown'} · ${(data.results || []).length} question(s) · ` +
+        `${data.latency_ms ?? '?'} ms · ${u.llm_calls ?? 0} LLM calls · ${tokens} tokens`;
+      const items = data.results || [];
+      if (items.length === 0) {
+        resultsEl.innerHTML = '<div class="empty">No results.</div>';
+        return;
+      }
+      resultsEl.innerHTML = items.map((r) => {
+        const answer = r.error
+          ? `<div class="a" style="color:var(--err)">${escapeHtml(r.error)}</div>`
+          : `<div class="a"><strong>Answer:</strong> ${escapeHtml(r.answer)}</div>`;
+        const warn = (!r.error && r.found && !r.grounded)
+          ? '<div class="meta">Warning: no excerpt was cited for this answer. Verify it against the document.</div>'
+          : '';
+        const citations = r.error ? '' : renderCitations(r.citations);
+        return `
+          <div class="result">
+            <div class="q">Q: ${escapeHtml(r.question)}</div>
+            ${answer}
+            ${warn}
+            ${citations}
+          </div>`;
+      }).join('');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.style.display = 'none';
+      errorEl.textContent = '';
+      resultsEl.innerHTML = '';
+      docMeta.textContent = 'Running...';
+      btn.disabled = true;
+      statusEl.textContent = 'Processing document and generating answers...';
+
+      try {
+        const formData = new FormData(form);
+        const resp = await fetch('/qa', { method: 'POST', body: formData });
+        const data = await resp.json().catch(() => ({ error: 'Invalid JSON response from server.' }));
+        if (!resp.ok) {
+          throw new Error(data.error || `Request failed (${resp.status})`);
+        }
+        renderResults(data);
+        statusEl.textContent = 'Done.';
+      } catch (err) {
+        docMeta.textContent = 'Request failed.';
+        errorEl.style.display = 'block';
+        errorEl.textContent = err.message || String(err);
+        statusEl.textContent = '';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

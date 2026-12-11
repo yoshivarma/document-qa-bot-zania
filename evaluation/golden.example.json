@@ -1,0 +1,26 @@
+[
+  {
+    "question": "What is the company's vacation policy?",
+    "expect_all": ["20 days"],
+    "_note": "Matches samples/document.json: full-time employees receive 20 paid vacation days per year."
+  },
+  {
+    "question": "How many sick days are provided per year?",
+    "expect_all": ["10"],
+    "_note": "Matches samples/document.json: 10 paid sick days per year, no roll over."
+  },
+  {
+    "question": "What is the remote work policy?",
+    "expect_any": ["3 days", "three days"],
+    "_note": "Matches samples/document.json: remote work up to 3 days per week with manager approval."
+  },
+  {
+    "question": "What is the maternity leave policy?",
+    "answerable": false,
+    "_note": "The sample document has no maternity leave policy; the bot must say so."
+  },
+  {
+    "question": "What is the CEO's salary?",
+    "answerable": false
+  }
+]

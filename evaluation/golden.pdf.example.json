@@ -1,0 +1,8 @@
+[
+  {
+    "question": "What is the vacation policy?",
+    "expect_all": ["20 days"],
+    "expect_pages": [1],
+    "_note": "Matches samples/policy.pdf, a one-page synthetic document used to demonstrate page citations."
+  }
+]

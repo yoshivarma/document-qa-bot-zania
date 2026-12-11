@@ -1,0 +1,54 @@
+services:
+  api:
+    build: .
+    image: document-qa-bot:local
+    ports:
+      - "8000:8000"
+    # Values come from the host environment or a local .env file (which Compose reads for
+    # interpolation automatically). Listing them here keeps `docker compose up` working even
+    # when .env is absent, and makes the tunables discoverable.
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-30}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-3}
+      LLM_MAX_CONCURRENCY: ${LLM_MAX_CONCURRENCY:-3}
+      LLM_MIN_INTERVAL_S: ${LLM_MIN_INTERVAL_S:-0.5}
+      LLM_MAX_COMPLETION_TOKENS: ${LLM_MAX_COMPLETION_TOKENS:-1024}
+      LLM_TOKENS_PER_MINUTE: ${LLM_TOKENS_PER_MINUTE:-}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+      ENABLE_QUERY_EXPANSION: ${ENABLE_QUERY_EXPANSION:-true}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      CHROMA_PATH: ${CHROMA_PATH:-data/chroma}
+      PARENT_CHUNK_SIZE: ${PARENT_CHUNK_SIZE:-1400}
+      PARENT_CHUNK_OVERLAP: ${PARENT_CHUNK_OVERLAP:-150}
+      CHILD_CHUNK_SIZE: ${CHILD_CHUNK_SIZE:-420}
+      CHILD_CHUNK_OVERLAP: ${CHILD_CHUNK_OVERLAP:-60}
+      TOP_K: ${TOP_K:-8}
+      MIN_SIMILARITY: ${MIN_SIMILARITY:-0.0}
+      CONTEXT_MARGIN: ${CONTEXT_MARGIN:-0.35}
+      KEYWORD_WEIGHT: ${KEYWORD_WEIGHT:-1.25}
+      MAX_CONTEXT_CHARS: ${MAX_CONTEXT_CHARS:-12000}
+      MAX_QUESTIONS: ${MAX_QUESTIONS:-50}
+      MAX_QUESTION_CHARS: ${MAX_QUESTION_CHARS:-2000}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-300}
+      MAX_DOCUMENT_CHARS: ${MAX_DOCUMENT_CHARS:-2000000}
+      MAX_CHUNKS: ${MAX_CHUNKS:-2000}
+      REQUEST_TIMEOUT_S: ${REQUEST_TIMEOUT_S:-180}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
